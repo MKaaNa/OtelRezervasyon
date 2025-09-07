@@ -24,7 +24,9 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.stream.Collectors;
 
-@Service
+import org.springframework.security.core.context.SecurityContextHolder;
+
+@Service("reservationService") // referenced by name in @PreAuthorize
 @Transactional
 @RequiredArgsConstructor
 public class ReservationServiceImpl implements IReservationService {
@@ -36,10 +38,16 @@ public class ReservationServiceImpl implements IReservationService {
 
     @Override
     public ReservationResponse createReservation(ReservationCreateRequest reservationRequest) {
-        User user = userRepository.findById(reservationRequest.getUserId())
-                .orElseThrow(() -> new RuntimeException("User not found: " + reservationRequest.getUserId()));
+        // The guest is whoever is signed in, never an id sent by the client.
+        String email = SecurityContextHolder.getContext().getAuthentication().getName();
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new RuntimeException("User not found: " + email));
         Room room = roomRepository.findById(reservationRequest.getRoomId())
                 .orElseThrow(() -> new RuntimeException("Room not found: " + reservationRequest.getRoomId()));
+
+        if (!ValidationUtils.isValidReservationDateRange(reservationRequest.getStartDate(), reservationRequest.getEndDate())) {
+            throw new IllegalArgumentException("Invalid date range");
+        }
 
         Reservation reservation = Reservation.builder()
                 .user(user)
@@ -49,10 +57,10 @@ public class ReservationServiceImpl implements IReservationService {
                 .checkInTime(reservationRequest.getCheckInTime())
                 .checkOutTime(reservationRequest.getCheckOutTime())
                 .guestCount(reservationRequest.getGuestCount())
-                .totalPrice(reservationRequest.getTotalPrice())
-                .status(reservationRequest.getStatus())
+                .totalPrice(DateUtils.calculateTotalPrice(
+                        reservationRequest.getStartDate(), reservationRequest.getEndDate(), room.getPrice()))
+                .status(ReservationStatus.PENDING)
                 .specialRequests(reservationRequest.getSpecialRequests())
-                .adminNote(reservationRequest.getAdminNote())
                 .build();
 
         return reservationMapper.toDTO(reservationRepository.save(reservation));
@@ -123,6 +131,11 @@ public class ReservationServiceImpl implements IReservationService {
             reservation.setRoom(room);
         }
 
+        if (updateRequest.getStartDate() != null || updateRequest.getEndDate() != null) {
+            reservation.setTotalPrice(DateUtils.calculateTotalPrice(
+                    reservation.getStartDate(), reservation.getEndDate(), reservation.getRoom().getPrice()));
+        }
+
         return reservationMapper.toDTO(reservationRepository.save(reservation));
     }
 
@@ -161,26 +174,22 @@ public class ReservationServiceImpl implements IReservationService {
 
     @Override
     public ReservationSummary getReservationSummaryById(String id) {
-        // TODO: Implement reservation summary logic
-        return null;
+        throw new UnsupportedOperationException("Not implemented yet");
     }
 
     @Override
     public List<ReservationSummary> getReservationSummariesByUserId(String userId) {
-        // TODO: Implement reservation summary logic
-        return null;
+        throw new UnsupportedOperationException("Not implemented yet");
     }
 
     @Override
     public List<ReservationSummary> getReservationSummariesByRoomId(String roomId) {
-        // TODO: Implement reservation summary logic
-        return null;
+        throw new UnsupportedOperationException("Not implemented yet");
     }
 
     @Override
     public List<ReservationSummary> getReservationSummariesByStatus(ReservationStatus status) {
-        // TODO: Implement reservation summary logic
-        return null;
+        throw new UnsupportedOperationException("Not implemented yet");
     }
 
     @Override
@@ -197,13 +206,11 @@ public class ReservationServiceImpl implements IReservationService {
 
     @Override
     public byte[] markReservationAsPaid(String id) {
-        // TODO: Implement payment marking logic
-        return null;
+        throw new UnsupportedOperationException("Not implemented yet");
     }
 
     @Override
     public byte[] getInvoicePdf(String id) {
-        // TODO: Implement invoice generation logic
-        return null;
+        throw new UnsupportedOperationException("Not implemented yet");
     }
 }
