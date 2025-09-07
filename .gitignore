@@ -31,3 +31,9 @@ build/
 
 ### VS Code ###
 .vscode/
+
+# build output, local tools and secrets
+bin/
+target/
+lombok*.jar
+.env
